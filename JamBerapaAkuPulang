@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kalkulator Jam Pulang (Start 08:30)</title>
+  <style>
+    :root { --gap: 14px; }
+    * { box-sizing: border-box; }
+    body { margin:0; padding:24px; background:#f7f7f8; color:#111; font-family: system-ui,-apple-system,"Segoe UI",Inter,Roboto,Arial,sans-serif; }
+    .card { max-width: 680px; margin: 0 auto; background:#fff; border:1px solid #e6e6ea; border-radius:14px; padding:20px; box-shadow:0 2px 10px rgba(0,0,0,.04); }
+    h1 { margin:0 0 8px; font-size:22px; }
+    p.small { margin:0 0 16px; color:#555; font-size:14px; }
+    .grid { display:grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+    @media (max-width:560px){ .grid { grid-template-columns:1fr; } }
+    label { display:block; font-weight:600; margin-bottom:6px; }
+    input[type="time"], select { width:100%; padding:10px 12px; border:1px solid #d9d9dd; border-radius:10px; background:#fff; font:inherit; }
+    .row { margin-bottom: var(--gap); }
+    .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top: 6px; }
+    button { cursor:pointer; padding:10px 14px; border-radius:10px; font-weight:700; border:1px solid #111; background:#111; color:#fff; }
+    button.secondary { background:#fff; color:#111; }
+    .result { margin-top:18px; display:grid; gap:10px; }
+    .tile { padding:14px; border-radius:12px; border:1px solid #e8e8ef; background:#fafbff; }
+    .big { font-size:28px; font-weight:800; letter-spacing:.4px; }
+    .muted { color:#555; font-size:14px; }
+    .ok { background:#efffed; border-color:#d8f7d5; }
+    .warn { background:#fff7e6; border-color:#ffe3b3; }
+    .footer { margin-top:14px; text-align:center; color:#777; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Kalkulator Jam Pulang</h1>
+    <p class="small">
+      Patokan jam mulai <strong>08:30</strong>. Tiap menit telat ⇒ tambah <strong>1 menit</strong> ke jam pulang minimal.
+      <br/>Selasa–Kamis (juga Senin): minimal 16:00. Jumat: minimal 16:30.
+    </p>
+
+    <div class="grid">
+      <div class="row">
+        <label for="hari">Hari</label>
+        <select id="hari" aria-label="Pilih hari kerja">
+          <option value="Mon">Senin</option>
+          <option value="Tue" selected>Selasa</option>
+          <option value="Wed">Rabu</option>
+          <option value="Thu">Kamis</option>
+          <option value="Fri">Jumat</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label for="arr">Jam Datang (≥ 08:30)</label>
+        <input id="arr" type="time" step="60" min="08:30" value="08:30" />
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="calc">Hitung</button>
+      <button class="secondary" id="reset">Reset</button>
+    </div>
+
+    <div class="result" id="result" hidden>
+      <div class="tile">
+        <div class="big" id="lateMin">Telat 0 menit</div>
+        <div class="muted" id="lateDetail">Dari 08:30 ke 08:30</div>
+      </div>
+
+      <div class="tile ok">
+        <div>👉 <strong>Pulang (Selasa–Kamis/Senin)</strong></div>
+        <div class="big" id="leaveTueThu">16:00</div>
+        <div class="muted" id="detailTueThu">Minimal 16:00 + telat</div>
+      </div>
+
+      <div class="tile warn">
+        <div>👉 <strong>Pulang (Jumat)</strong></div>
+        <div class="big" id="leaveFri">16:30</div>
+        <div class="muted" id="detailFri">Minimal 16:30 + telat</div>
+      </div>
+    </div>
+
+    <div class="footer">Made for Ar • per-menit, simpel, dan bisa di-host gratis (GitHub Pages/Netlify).</div>
+  </div>
+
+  <script>
+    function parseHHMMtoMin(val){
+      // expects "HH:MM"
+      const [h,m] = (val || "").split(":").map(Number);
+      if (Number.isNaN(h) || Number.isNaN(m)) throw new Error("Format waktu tidak valid.");
+      return h*60 + m;
+    }
+    function minToHHMM(min){
+      min = ((min % (24*60)) + (24*60)) % (24*60);
+      const h = Math.floor(min/60);
+      const m = min % 60;
+      return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
+    }
+
+    const START_MIN = parseHHMMtoMin("08:30"); // jam mulai wajib
+
+    function baselineLeaveMin(day){
+      // Senin–Kamis: 16:00; Jumat: 16:30
+      if (day === "Fri") return parseHHMMtoMin("16:30");
+      return parseHHMMtoMin("16:00");
+    }
+
+    function compute(){
+      const day = document.getElementById("hari").value;
+      const arrVal = document.getElementById("arr").value;
+
+      // enforce min 08:30
+      const arrMin = Math.max(parseHHMMtoMin(arrVal || "08:30"), START_MIN);
+
+      const late = Math.max(0, arrMin - START_MIN);             // menit telat
+      const baseTueThu = parseHHMMtoMin("16:00");
+      const baseFri    = parseHHMMtoMin("16:30");
+
+      const leaveTueThu = baseTueThu + late;
+      const leaveFri    = baseFri + late;
+
+      document.getElementById("result").hidden = false;
+      document.getElementById("lateMin").textContent = `Telat ${late} menit`;
+      document.getElementById("lateDetail").textContent = `Dari 08:30 ke ${minToHHMM(arrMin)}`;
+
+      document.getElementById("leaveTueThu").textContent = minToHHMM(leaveTueThu);
+      document.getElementById("detailTueThu").textContent = `Minimal 16:00 + ${late} menit = ${minToHHMM(leaveTueThu)}`;
+
+      document.getElementById("leaveFri").textContent = minToHHMM(leaveFri);
+      document.getElementById("detailFri").textContent = `Minimal 16:30 + ${late} menit = ${minToHHMM(leaveFri)}`;
+    }
+
+    document.getElementById("calc").addEventListener("click", () => {
+      try { compute(); } catch(e){ alert(e.message || e); }
+    });
+
+    document.getElementById("reset").addEventListener("click", () => {
+      document.getElementById("hari").value = "Tue";
+      document.getElementById("arr").value = "08:30";
+      document.getElementById("result").hidden = true;
+    });
+
+    // Auto-update on change for QOL
+    ["hari","arr"].forEach(id => {
+      document.getElementById(id).addEventListener("change", () => {
+        try { compute(); } catch(_) {}
+      });
+    });
+  </script>
+</body>
+</html>
